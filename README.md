@@ -6,8 +6,9 @@ DeepSeek Harness (DSH) Host-only plugin. At the start of **every turn** it reads
 the user's own `AGENTS.md` from disk and adds the full text as a sourced
 `user`-role `<system-reminder>` right after the turn's input message.
 
-Nothing personal is bundled: the repository contains no AGENTS.md content, no
-account names, and no machine paths. Every user's file is read from their own
+Nothing personal is bundled: the repository contains no AGENTS.md content and no
+local-account directory names or machine paths (the public GitHub repository
+namespace in package metadata is the only account reference). Every user's file is read from their own
 `$DSH_HOME/AGENTS.md` (or `~/.dsh/AGENTS.md` when `DSH_HOME` is unset). The file
 is read again on every turn, so editing it takes effect on the next turn.
 

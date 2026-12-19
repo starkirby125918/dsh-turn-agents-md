@@ -4,7 +4,7 @@
 
 DeepSeek Harness（DSH）Host-only 插件：**在每个新对话轮次开始时，重新从磁盘读取当前用户自己的 `AGENTS.md`**，并把它作为一条 sourced `user` 角色的 `<system-reminder>` 追加到本轮用户消息之后。
 
-仓库不包含任何人的 AGENTS.md 内容、账号名或本机路径。每位用户默认读取自己的 `$DSH_HOME/AGENTS.md`（未设置 `DSH_HOME` 时为 `~/.dsh/AGENTS.md`）；也可以用配置替成任意文件。文件每轮重读，改完后下一轮就生效。
+仓库不包含任何人的 AGENTS.md 内容、本机账号目录或本机路径（公开 GitHub 仓库命名空间除外）。每位用户默认读取自己的 `$DSH_HOME/AGENTS.md`（未设置 `DSH_HOME` 时为 `~/.dsh/AGENTS.md`）；也可以用配置替成任意文件。文件每轮重读，改完后下一轮就生效。
 
 ## 为什么需要它
 
