@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Turn-start AGENTS.md reminder",
+    "description": "Re-reads ~/.dsh/AGENTS.md at the start of every turn and adds it as a user-role <system-reminder> right after the claimed input. It is a reminder, not a system-role prompt. Later steps of the same turn, retries and steering do not repeat it; missing, empty or unreadable files are skipped. Runs for every agent in this process, including subagents."
+  }
+}

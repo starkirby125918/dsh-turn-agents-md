@@ -1,0 +1,8 @@
+# dsh-turn-agents-md bundle layer: one Host-only plugin row.
+# The profile's cordis.patch.yml overrides this row by id when it wants another
+# file or maxBytes.
+- insert:
+    - id: turn-agents-md
+      name: dsh-turn-agents-md
+      config:
+        maxBytes: 65536

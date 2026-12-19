@@ -1,0 +1,44 @@
+{
+  "name": "dsh-turn-agents-md",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Re-injects ~/.dsh/AGENTS.md as a sourced user-role reminder at the start of every DSH turn.",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.4",
+    "node": ">=22"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/starkirby125918/dsh-turn-agents-md.git"
+  },
+  "homepage": "https://github.com/starkirby125918/dsh-turn-agents-md#readme",
+  "bugs": {
+    "url": "https://github.com/starkirby125918/dsh-turn-agents-md/issues"
+  },
+  "author": "starkirby125918"
+}

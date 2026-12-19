@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "每轮重读 AGENTS.md 提醒",
+    "description": "每个新对话轮次开始时重新读取 ~/.dsh/AGENTS.md，并在用户消息之后追加一条 user 角色的 <system-reminder>。它是提醒而不是 system 角色提示词；同一轮的后续 step、retry 和 steer 不重复注入；文件缺失、为空或读取失败时跳过。对本进程所有 agent 生效（含子代理）。"
+  }
+}
