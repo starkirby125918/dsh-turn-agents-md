@@ -14,7 +14,7 @@ DSH 的 `systemPrompt.section()` 只在**新增或变化**时提交 system 文�
 
 - 监听 `agent/pre-step`（`prepend: true`），先 `await next()`，只在 `decision.kind === 'enter'`、`step === 1`、未 abort、`decision.messages.length > 0` 时：
   1. 重新读取文件（有 `maxBytes` 字节上限，回退到合法 UTF-8 字符边界，超限时附一行截断说明）；
-  2. 检查**本步这一批消息**里是否已有内置 `agent-instructions` 发来的、针对同一全局 `AGENTS.md` 且包含当前完整正文的消息（首轮 baseline、压缩后重发、改文件后的更新都算）。有就让它作为本轮的 1 份全文，本插件不再追加；同一 step 绝不会出现第二份重复。
+  2. 检查**本步这一批消息**里是否已有内置 `agent-instructions` 发来的、针对同一全局 `AGENTS.md` 且包含当前完整正文的消息（首轮 baseline、压缩后重发、改文件后的更新都算；正文里字面 `</system-reminder>` 被内置转义成 `<\/system-reminder>` 的形式也算）。有就让它作为本轮的 1 份全文，本插件不再追加；同一 step 绝不会出现第二份重复。
   3. 转义正文里任何 `</system-reminder>`，避免提前关闭框架；
   4. 构造一条消息：`role: "user"`、UUID `id`、`content: [{type:"text", text:"<system-reminder>…</system-reminder>"}]`、`source: {kind:"turn-agents-md", form:"instructions"}`；
   5. 插在 `payload.messages` 最后一条 claimed 消息之后，runtime-context 之前。
@@ -53,6 +53,6 @@ DSH 的 `systemPrompt.section()` 只在**新增或变化**时提交 system 文�
 
 ## 测试与兼容
 
-- `node --test`：`test/core.test.js` 用假 `next()` 与假消息工厂测试纯逻辑（18 个用例，含同批内置 baseline 让位的窄条件）。
+- `node --test`：`test/core.test.js` 用假 `next()` 与假消息工厂测试纯逻辑（19 个用例，含同批内置 baseline 让位的窄条件与闭合标签转义边界）。
 - DSH `0.3.0-rc.4`，`engines.dsh: ^0.3.0-rc.4`；Node.js 22+。
 - 零运行时依赖，不导入 `@deepseek-ai/*` 包；Host-only，无 UI。

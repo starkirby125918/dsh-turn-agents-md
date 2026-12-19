@@ -332,3 +332,20 @@ test('isDefaultGlobalAgentsFile: only $DSH_HOME AGENTS.md or ~/.dsh/AGENTS.md co
   assert.equal(isDefaultGlobalAgentsFile(path.join(home, '.dsh', 'AGENTS.md'), {}, home), true)
   assert.equal(isDefaultGlobalAgentsFile(path.join(home, '.dsh', 'other.md'), {}, home), false)
 })
+
+
+test('builtin dedupe: a literal closing tag handled by the built-in frame still yields', async () => {
+  const body = '# G\n</system-reminder>\n- rule after close'
+  const file = fileWith('global-escape.md', body)
+  const builtinBody = body.replaceAll('</system-reminder>', '<\\/system-reminder>')
+  const baseline = mkBuiltin(builtinBody)
+  assert.equal(coveredByBuiltinInstructions({ messages: [baseline] }, body), true)
+  const rig = makeRig({ file })
+  const claimed = [mkUser('u')]
+  const base = { kind: 'enter', messages: [...claimed, baseline, mkCtx()] }
+  const out = await rig.handler({ turn: 1, step: 1, messages: claimed, signal: { aborted: false } }, async () => base)
+  assert.equal(out, base)
+  assert.equal(rig.calls.length, 0)
+  // without the built-in escaping, the raw body would not be covered by that rendered message
+  assert.equal(coveredByBuiltinInstructions({ messages: [mkBuiltin(builtinBody.replaceAll('<\\/system-reminder>', '&lt;/system-reminder>'))] }, body), false)
+})

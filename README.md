@@ -30,9 +30,11 @@ when `decision.kind === 'enter'`, `step === 1`, `!signal.aborted`, and
    bytes on a valid code-point boundary);
 2. checks whether **this step's own batch** already carries a built-in
    `agent-instructions` message for the same user-global AGENTS.md with the
-   complete current body. That baseline/update message then is this turn's one
-   full copy and the plugin adds nothing (this is how the first turn gets one
-   copy, and how a post-compaction or changed-file baseline avoids a duplicate);
+   complete current body (also accepted in the built-in frame's escaped form,
+   where a literal `</system-reminder>` becomes `<\/system-reminder>`). That
+   baseline/update message then is this turn's one full copy and the plugin adds
+   nothing (this is how the first turn gets one copy, and how a
+   post-compaction or changed-file baseline avoids a duplicate);
 3. escapes any `</system-reminder>` in the body so it cannot close the frame;
 4. adds one message with the same shape DSH's `createUserMessage()` builds
    (`role: "user"`, UUID `id`, deep-frozen content and source):
@@ -133,9 +135,9 @@ not rewritten.
 - `lib/core.js` — pure logic: config, per-user default path, bounded fresh read,
   escape, render, eligibility, insertion, pre-step handler factory.
 - `test/core.test.js` — `node --test` unit tests (fake `next()` and fake message
-  factory; not an in-DSH test). 18 tests cover fresh reads, UTF-8 truncation,
-  escaping, eligibility, insertion, the built-in-baseline yield rules and the
-  entry wiring.
+  factory; not an in-DSH test). 19 tests cover fresh reads, UTF-8 truncation,
+  escaping, eligibility, insertion, the built-in-baseline yield rules (including the closing-tag escaping
+  boundary) and the entry wiring.
 - `cordis.patch.yml`, `package.json`, `locale/{en,zh}.json`, `icon.svg`.
 
 ## Compatibility
