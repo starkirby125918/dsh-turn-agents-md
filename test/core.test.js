@@ -6,9 +6,11 @@ import path from 'node:path'
 import {
   DEFAULT_MAX_BYTES,
   SOURCE_KIND,
+  coveredByBuiltinInstructions,
   createPreStepHandler,
   escapeClosingTags,
   insertAfterClaimed,
+  isDefaultGlobalAgentsFile,
   normalizeConfig,
   readBody,
   renderText,
@@ -140,7 +142,7 @@ test('insertAfterClaimed: after the last claimed input, before appended context'
   assert.deepEqual(insertAfterClaimed({ kind: 'enter', messages: [extra] }, [], msg).messages.map(m => m.id), ['m', 'ctx'])
 })
 
-function makeRig({ file, maxBytes = 1024, logger } = {}) {
+function makeRig({ file, maxBytes = 1024, logger, dedupeBuiltin = true } = {}) {
   let n = 0
   const calls = []
   const createUserMessage = (input) => {
@@ -149,9 +151,18 @@ function makeRig({ file, maxBytes = 1024, logger } = {}) {
     return m
   }
   const handler = createPreStepHandler({
-    file, label: '~/.dsh/AGENTS.md', maxBytes, createUserMessage, logger,
+    file, label: '~/.dsh/AGENTS.md', maxBytes, createUserMessage, logger, dedupeBuiltin,
   })
   return { handler, calls }
+}
+
+function mkBuiltin(text, changes = [{ action: 'set', scope: 'user-global\u0000AGENTS.md', path: '~/.dsh/AGENTS.md', digest: 'd' }]) {
+  return {
+    id: 'builtin',
+    role: 'user',
+    content: [{ type: 'text', text: `<system-reminder>\nFor your guidance:\n\n${text}\n\n</system-reminder>` }],
+    source: { kind: 'agent-instructions', form: 'instructions', baseline: true, changes },
+  }
 }
 
 const mkUser = (id) => ({ id, role: 'user', content: [{ type: 'text', text: 'hi' }], source: { kind: 'user' } })
@@ -263,4 +274,61 @@ test('entry: apply() wires the real handler and builds a proper frozen user mess
   assert.equal(out.startsRequestSeries, true)
   const again = await listener.fn({ turn: 2, step: 2, messages: claimed, signal: { aborted: false } }, async () => base)
   assert.equal(again.messages.length, 2)
+})
+
+
+test('handler: yields to the built-in agent-instructions baseline in the same batch', async () => {
+  const body = '# G\n- global rule'
+  const file = fileWith('global-yield.md', body)
+  const { handler, calls } = makeRig({ file })
+  const claimed = [mkUser('u')]
+  const baseline = mkBuiltin(body)
+  const base = { kind: 'enter', messages: [...claimed, baseline, mkCtx()], startsRequestSeries: true }
+  const out = await handler({ turn: 1, step: 1, messages: claimed, signal: { aborted: false } }, async () => base)
+  assert.equal(out, base) // unchanged: the built-in message already supplies this turn's copy
+  assert.equal(calls.length, 0)
+  // Next turn without a baseline in this batch: our plugin supplies the one copy.
+  const next = { kind: 'enter', messages: [...claimed, mkCtx()], startsRequestSeries: true }
+  const out2 = await handler({ turn: 2, step: 1, messages: claimed, signal: { aborted: false } }, async () => next)
+  assert.equal(out2.messages.filter(m => m.source?.kind === SOURCE_KIND).length, 1)
+  assert.equal(calls.length, 1)
+})
+
+test('builtin dedupe: narrow scope/action/content checks; custom files never yield', async () => {
+  const body = '# G\n- global rule'
+  const file = fileWith('global-narrow.md', body)
+  const claimed = [mkUser('u')]
+  const run = async (baseline, opts = {}) => {
+    const rig = makeRig({ file, ...opts })
+    const base = { kind: 'enter', messages: [...claimed, baseline, mkCtx()] }
+    const out = await rig.handler({ turn: 1, step: 1, messages: claimed, signal: { aborted: false } }, async () => base)
+    return { out, calls: rig.calls, base }
+  }
+  // project-scope baseline must not suppress our global injection
+  let r = await run(mkBuiltin(body, [{ action: 'set', scope: 'project\u0000AGENTS.md', path: 'AGENTS.md' }]))
+  assert.equal(r.out.messages.filter(m => m.source?.kind === SOURCE_KIND).length, 1)
+  // a removal record cannot "cover" the file
+  r = await run(mkBuiltin(body, [{ action: 'remove', scope: 'user-global\u0000AGENTS.md', path: '~/.dsh/AGENTS.md' }]))
+  assert.equal(r.out.messages.filter(m => m.source?.kind === SOURCE_KIND).length, 1)
+  // partial text (e.g. truncated baseline) is not enough
+  r = await run(mkBuiltin(body.slice(0, 5)))
+  assert.equal(r.out.messages.filter(m => m.source?.kind === SOURCE_KIND).length, 1)
+  // missing changes metadata is not trusted
+  r = await run({ ...mkBuiltin(body), source: { kind: 'agent-instructions', form: 'instructions' } })
+  assert.equal(r.out.messages.filter(m => m.source?.kind === SOURCE_KIND).length, 1)
+  // a custom configured file is never suppressed by the built-in global baseline
+  r = await run(mkBuiltin(body), { dedupeBuiltin: false })
+  assert.equal(r.out.messages.filter(m => m.source?.kind === SOURCE_KIND).length, 1)
+  // the exact same message passes the pure predicate
+  assert.equal(coveredByBuiltinInstructions({ messages: [mkBuiltin(body)] }, body), true)
+  assert.equal(coveredByBuiltinInstructions({ messages: [mkBuiltin(body)] }, body + '!'), false)
+})
+
+test('isDefaultGlobalAgentsFile: only $DSH_HOME AGENTS.md or ~/.dsh/AGENTS.md counts', () => {
+  const home = path.join('X:', 'home', 'u')
+  const envHome = path.join('X:', 'dshhome')
+  assert.equal(isDefaultGlobalAgentsFile(path.join(envHome, 'AGENTS.md'), { DSH_HOME: envHome }, home), true)
+  assert.equal(isDefaultGlobalAgentsFile(path.join(envHome, 'other.md'), { DSH_HOME: envHome }, home), false)
+  assert.equal(isDefaultGlobalAgentsFile(path.join(home, '.dsh', 'AGENTS.md'), {}, home), true)
+  assert.equal(isDefaultGlobalAgentsFile(path.join(home, '.dsh', 'other.md'), {}, home), false)
 })

@@ -28,8 +28,13 @@ when `decision.kind === 'enter'`, `step === 1`, `!signal.aborted`, and
 
 1. reads the configured file fresh (no mtime cache; bounded to `maxBytes` UTF-8
    bytes on a valid code-point boundary);
-2. escapes any `</system-reminder>` in the body so it cannot close the frame;
-3. adds one message with the same shape DSH's `createUserMessage()` builds
+2. checks whether **this step's own batch** already carries a built-in
+   `agent-instructions` message for the same user-global AGENTS.md with the
+   complete current body. That baseline/update message then is this turn's one
+   full copy and the plugin adds nothing (this is how the first turn gets one
+   copy, and how a post-compaction or changed-file baseline avoids a duplicate);
+3. escapes any `</system-reminder>` in the body so it cannot close the frame;
+4. adds one message with the same shape DSH's `createUserMessage()` builds
    (`role: "user"`, UUID `id`, deep-frozen content and source):
 
 ```json
@@ -40,7 +45,7 @@ when `decision.kind === 'enter'`, `step === 1`, `!signal.aborted`, and
 }
 ```
 
-4. inserts it after the last message claimed from the inbox (`payload.messages`),
+5. inserts it after the last message claimed from the inbox (`payload.messages`),
    so it appears after the user's prompt and before runtime context.
 
 It does **not** inject on later steps of the same turn, on request retries, on
@@ -84,19 +89,30 @@ Missing, empty, unreadable or non-file paths are skipped silently (read errors
 are warned once per attempt via the plugin logger); a turn never fails because
 of this plugin.
 
-## Coexistence and cost
+## Single-copy behavior, coexistence and cost
 
-- Built-in `dsh-agent-instructions` (`standard` preset) still sends its baseline
-  once per session and handles project `AGENTS.md` chains and change updates.
-- If `dsh-model-agents-md` is also installed and enabled, it still puts the file
-  into the system prompt when its text changes. With all three active, a new
-  session can contain the system copy, the baseline, plus one copy per turn.
-  Disable that row if you prefer fewer duplicates.
-- Every per-turn copy stays in history until compaction. If your AGENTS.md is
-  `S` bytes, `N` turns add about `N × S` for later requests. After a compaction
-  an old copy can disappear; the next turn injects a fresh one.
-- This plugin only re-injects the configured file. It does not replace the
-  built-in project instruction chain and does not edit the user's AGENTS.md.
+- The built-in `dsh-agent-instructions` (present in the default `standard`
+  preset) still handles project `AGENTS.md` chains and change updates. On the
+  first turn of a session — and whenever it re-sends the user-global file after
+  a change or compaction — its message already contains the whole current file.
+  This plugin detects that in the same step's batch and yields, so that turn has
+  only the built-in copy. On other turns it adds one `turn-agents-md` message.
+  One new full reminder per turn; never a second copy in the same step.
+- `dsh-model-agents-md` is a different source: it puts a copy into the system
+  prompt. Disable or remove it if you want one reminder source; it is disabled
+  in the author's profile. Without that, the system prompt keeps a second copy.
+- Every reminder stays in durable history until compaction. With a file of `S`
+  bytes, `N` turns leave about `N × S` bytes of accumulated reminders for later
+  requests (the first turn may be the built-in baseline). Compaction can drop
+  old copies; the next turn injects a fresh one. "One copy per turn" means one
+  **newly added** full text, not that the whole context only ever holds one
+  copy — earlier turns' reminders are still in the history.
+- To make this plugin the only source even on the first turn, remove the
+  `agent-instructions` entry from your agent preset. That also removes the
+  built-in project AGENTS.md chain. The recommended setup keeps the preset and
+  disables only `dsh-model-agents-md`.
+- This plugin only re-injects the configured file and does not edit the user's
+  AGENTS.md.
 
 ## Install / uninstall
 
@@ -117,7 +133,9 @@ not rewritten.
 - `lib/core.js` — pure logic: config, per-user default path, bounded fresh read,
   escape, render, eligibility, insertion, pre-step handler factory.
 - `test/core.test.js` — `node --test` unit tests (fake `next()` and fake message
-  factory; not an in-DSH test).
+  factory; not an in-DSH test). 18 tests cover fresh reads, UTF-8 truncation,
+  escaping, eligibility, insertion, the built-in-baseline yield rules and the
+  entry wiring.
 - `cordis.patch.yml`, `package.json`, `locale/{en,zh}.json`, `icon.svg`.
 
 ## Compatibility

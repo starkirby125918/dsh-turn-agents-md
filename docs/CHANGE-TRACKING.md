@@ -16,3 +16,13 @@
 - **隐私**：仓库不含任何 AGENTS.md 正文、个人路径、账号目录、会话 ID、凭据或本机台账；测试只用自造样例文本；中英文 README 仅约定每用户从自己的 `$DSH_HOME/AGENTS.md`/`~/.dsh/AGENTS.md` 或自定义 `file` 读取。
 - **未覆盖 / 未决**：未在冷重启后的 DSH 再验证；未在其他 DSH 版本、其他 OS 上实测；未量化对真实模型遵循度的影响；未截图验证 Plugin Manager 的图标/详情渲染；只处理全局 AGENTS.md，不替代内置项目指令链；同 turn 内的压缩不会立刻重新注入下一次（下一轮会再注入）。
 - **commit**：`d57de3282ddb1937b404cc5dbe24eb12f52d1d35`（功能与文档初始提交）；本条哈希回填另见后续 `docs: CHG-001` 提交。
+
+## CHG-002 — 2026-12-19 — 同批内置 baseline 让位，避免同轮多份 AGENTS.md
+
+- **触发来源**：用户「每轮提醒三份不可以接受，1份可以，修，有问题问astrra」。
+- **范围**：`lib/core.js`（新增 `messageText`、`isDefaultGlobalAgentsFile`、`coveredByBuiltinInstructions`；handler 增加 `dedupeBuiltin`）、`index.js`（传 `dedupeBuiltin`）、`test/core.test.js`（15→18 个用例）、`README.md`、`README.zh-CN.md`、本台账。不改任何内置 preset。
+- **根因**：开启本插件后，同轮上下文有 3 个来源的 AGENTS 全文：`dsh-model-agents-md` 的 system section（local:model-agents-md）、内置 `dsh-agent-instructions` 的 baseline、本插件每轮 message。用户只接受每轮 1 份新提醒。若本轮 batch 已有内置 baseline 全文而插件仍注入就重复；直接停用内置又会丢掉项目链。
+- **做法**：① 本机 profile 禁用 `dsh-model-agents-md`（宿主级重复来源；不在仓库里写死）。② 插件读到 body 后、构造消息前检查：`decision.messages` 中若有 `source.kind === 'agent-instructions'`、`changes` 含 `scope === 'user-global\u0000AGENTS.md'` 且 action 非 remove、且该消息文本完整包含当前 trim 后的 body，则本轮不再注入（让内置 baseline/update 承担本轮那一份）。仅在默认 `$DSH_HOME/AGENTS.md`（或 `~/.dsh/AGENTS.md`）时启用；custom file、项目链、部分/截断文本、remove 记录都不误让；只看本步 batch，不扫历史、不改内置消息、不依赖 turn===1。
+- **验证**：`node --test` → `tests 18 / pass 18 / fail 0`（新增：同批 baseline 让位、只对同一全局文件的窄条件、isDefaultGlobalAgentsFile）。DSH 0.3.0-rc.4 新子代理会话 `c5891ca0-fdcd-449a-a062-7efb71f89fdd`：turns[1,2,3]、steps[1/1,1/2,2/1,3/1]；system sections 无 `local:model-agents-md`；T1 只有 1 条 `agent-instructions` baseline（无 turn-agents-md）；T2 1 条 turn-agents-md（seq 40）；T3 1 条（seq 53）；没有新的 baseline；body 与 `~/.dsh/AGENTS.md` trim 相同（4427 chars，sha256 前 16 位 `450b034d9a2e775e`）；step 1/2 不注入。每轮**新增**恰 1 份；旧轮次提醒仍在历史里累计，不承诺上下文总量恒为 1。
+- **未覆盖 / 未决**：公开仓库的本次修复提交**未推送**（公开 repo push 需用户批准，已请求）；未冷重启验证；未在其他 DSH 版本/OS 实测；改文件 update 与 compaction 后 baseline 重发只在单测/内置文档层面覆盖，未做真实会话；当前已有会话历史里旧的提醒/baseline 不会被删，需新建会话；项目 AGENTS 链保留。
+- **commit**：本地提交（见 git log；待回填哈希）。

@@ -8,7 +8,13 @@
 // (role: user, UUID id, deep-frozen content and source).
 
 import { randomUUID } from 'node:crypto'
-import { createPreStepHandler, normalizeConfig, resolveDefaultFile, resolveFile } from './lib/core.js'
+import {
+  createPreStepHandler,
+  isDefaultGlobalAgentsFile,
+  normalizeConfig,
+  resolveDefaultFile,
+  resolveFile,
+} from './lib/core.js'
 
 export const name = 'turn-agents-md'
 export const inject = ['agents']
@@ -28,14 +34,18 @@ function createUserMessage(input) {
 export function apply(ctx, config = {}) {
   const { file, maxBytes } = normalizeConfig(config)
   const dshHome = typeof process.env.DSH_HOME === 'string' ? process.env.DSH_HOME.trim() : ''
+  const resolved = file ? resolveFile(file) : resolveDefaultFile()
   const handler = createPreStepHandler({
     // No configured file → this machine's DSH harness-home AGENTS.md, so the
     // same bundle adapts to every user without baking in a personal path.
-    file: file ? resolveFile(file) : resolveDefaultFile(),
+    file: resolved,
     label: file ?? (dshHome ? '$DSH_HOME/AGENTS.md' : '~/.dsh/AGENTS.md'),
     maxBytes,
     createUserMessage,
     logger: ctx.logger,
+    // Only the default global file can be covered by the built-in user-global
+    // baseline. A custom file (or project chain) always gets our own copy.
+    dedupeBuiltin: isDefaultGlobalAgentsFile(resolved),
   })
   // prepend:true makes this the outermost pre-step listener: we await next()
   // (other plugins, baseline and runtime context), then add our message on the
